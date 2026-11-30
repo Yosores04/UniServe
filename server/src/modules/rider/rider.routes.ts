@@ -1,3 +1,4 @@
+import { sendCustomerChannel } from "../chat.js";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { prisma } from "../../db/prisma.js";
@@ -16,13 +17,13 @@ router.patch("/availability", async (req, res) => {
 });
 router.get("/jobs", async (_req, res) => {
   const jobs = await prisma.order.findMany({ where: { status: "PENDING", riderId: null }, include: { shop: { include: { items: true } }, items: true }, orderBy: { createdAt: "asc" } });
-  res.json({ jobs: jobs.map(({ customerId, customerNote, dropoffLatitude, dropoffLongitude, ...job }) => job) });
+  res.json({ jobs: jobs.map(({ customerName, customerId, customerNote, dropoffLatitude, dropoffLongitude, ...job }) => job) });
 });
 router.post("/jobs/:orderId/accept", async (req, res) => {
   const rider = await prisma.riderProfile.findUnique({ where: { userId: req.user!.id } });
   if (!rider || !rider.verified || rider.availability !== "ONLINE") { res.status(400).json({ error: "RIDER_OFFLINE", message: "The rider must be verified and online." }); return; }
   const order = await prisma.$transaction(async tx => {
-    const claimed = await tx.order.updateMany({ where: { id: req.params.orderId, status: "PENDING", riderId: null }, data: { status: "ACCEPTED", riderId: rider.id } });
+    const claimed = await tx.order.updateMany({ where: { id: req.params.orderId, status: "PENDING", riderId: null }, data: { status: "ACCEPTED", courierName: req.user!.name, riderId: rider.id } });
     if (!claimed.count) return null;
     await tx.delivery.create({ data: { orderId: req.params.orderId, riderId: rider.id, acceptedAt: new Date() } });
     return tx.order.findUnique({ where: { id: req.params.orderId }, include: orderInclude });
@@ -56,12 +57,12 @@ router.patch("/deliveries/:orderId/location", updateLocation);
 router.delete("/deliveries/:orderId/location", updateLocation);
 
 router.patch("/deliveries/:orderId/status", async (req, res) => {
-  const { status } = z.object({ status: z.enum(["PICKED_UP", "ON_THE_WAY", "DELIVERED"]) }).parse(req.body);
+  const { status, paymentReceived } = z.object({ paymentReceived: z.boolean().optional(), status: z.enum(["PICKED_UP", "ON_THE_WAY", "DELIVERED"]) }).parse(req.body);
   const rider = await prisma.riderProfile.findUnique({ where: { userId: req.user!.id } });
   if (!rider) { res.status(404).json({ error: "NOT_FOUND", message: "Rider profile not found." }); return; }
   const previous = { PICKED_UP: "ACCEPTED", ON_THE_WAY: "PICKED_UP", DELIVERED: "ON_THE_WAY" } as const;
   const order = await prisma.$transaction(async tx => {
-    const changed = await tx.order.updateMany({ where: { id: req.params.orderId, riderId: rider.id, status: previous[status], ...(status === "PICKED_UP" ? { shopStatus: "READY_FOR_PICKUP" as const } : {}) }, data: { status, ...(status === "DELIVERED" ? { shopStatus: "COMPLETED" as const } : {}) } });
+    const changed = await tx.order.updateMany({ where: { id: req.params.orderId, riderId: rider.id, status: previous[status], ...(status === "PICKED_UP" ? { shopStatus: "READY_FOR_PICKUP" as const } : {}) }, data: { status, ...(status === "DELIVERED" ? { shopStatus: "COMPLETED" as const, ...(paymentReceived ? { paymentStatus: "PAID" } : {}) } : {}) } });
     if (!changed.count) return null;
     await tx.delivery.update({ where: { orderId: req.params.orderId }, data: status === "PICKED_UP" ? { pickedUpAt: new Date() } : status === "DELIVERED" ? { deliveredAt: new Date() } : {} });
     const updated = await tx.order.findUniqueOrThrow({ where: { id: req.params.orderId }, include: orderInclude });
@@ -75,12 +76,7 @@ router.patch("/deliveries/:orderId/status", async (req, res) => {
   if (!order) { res.status(409).json({ error: "INVALID_TRANSITION", message: "Complete each delivery step in order; pickup requires a ready shop order." }); return; }
   res.json({ order });
 });
-router.post("/deliveries/:orderId/messages", async (req, res) => {
-  const input = z.object({ content: z.string().trim().min(1).max(500) }).parse(req.body);
-  const thread = await prisma.chatThread.findFirst({ where: { orderId: req.params.orderId, order: { delivery: { rider: { userId: req.user!.id } } } } });
-  if (!thread) { res.status(404).json({ error: "NOT_FOUND", message: "Assigned delivery chat not found." }); return; }
-  res.status(201).json({ message: await prisma.chatMessage.create({ data: { threadId: thread.id, senderId: req.user!.id, content: input.content }, include: { sender: { select: publicUserSelect } } }) });
-});
+router.post("/deliveries/:orderId/messages", sendCustomerChannel);
 router.get("/earnings", async (req, res) => {
   const deliveries = await prisma.delivery.findMany({ where: { rider: { userId: req.user!.id }, deliveredAt: { gte: todayStart() }, order: { status: "DELIVERED" } }, include: { order: true }, orderBy: { deliveredAt: "desc" } });
   res.json({ earningsToday: deliveries.reduce((sum, delivery) => sum + delivery.order.deliveryFee, 0), deliveries });

@@ -39,6 +39,9 @@
 .campus-map [data-tracking-pin="dropoff"] { --pin-color: #8b4218; }
 .campus-map [data-tracking-pin="courier"] { --pin-color: #274ab6; }
 .campus-map-marker[data-tracking-pin]::before { background: var(--pin-color); }
+.campus-map-marker[data-focused="true"]::before { background:#b44113; outline:3px solid #efbe77; }
+.campus-map-marker[data-landmark]::before { background:#487258; width:14px; height:14px; }
+.campus-map-marker[data-landmark]::after { display:none; }
 .campus-map-marker[data-tracking-pin]::after {
   content: attr(data-symbol);
   display: grid;

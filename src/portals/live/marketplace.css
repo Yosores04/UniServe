@@ -7,7 +7,15 @@
 .market-services button[aria-pressed="true"] { background: #edf2ff; border-color: var(--royal); color: var(--royal); }
 .market-services strong { font-size: clamp(.65rem,2.4vw,.85rem); }
 .market-shops { grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); }
-.market-shop { overflow: hidden; }
+.market-shop { overflow: hidden; position:relative; }
+.market-shop:has(.shop-location-shortcut) { padding-bottom:3.3rem; }
+.shop-location-shortcut { position:absolute; bottom:.45rem; right:.65rem; border:0; padding:0; background:transparent; border-radius:10px; }
+.item-thumbnail { object-fit:cover; width:44px; height:44px; border-radius:10px; flex:none; }
+.thumb-placeholder { display:inline-grid; place-items:center; background:#f0f4fd; color:#425f9b; font-weight:600; font-size:.8rem; }
+.image-field { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.market-workspace .product-info, .market-hit > span:not(.item-thumbnail) { flex:1; }
+.live-items li { align-items:center; }
+.live-items li > span:last-child { margin-left:auto; }
 .market-shop-link, .market-hit { width: 100%; background: transparent; border: 0; text-align: left; color: inherit; }
 .market-shop-link { display: grid; gap: .35rem; padding: 1rem; }
 .market-shop-heading, .market-hit, .market-controls, .market-quantity, .market-track { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }

@@ -5,6 +5,7 @@ import { Modal } from "../../components/workspace/Modal";
 import type { Mutate, Product, Shop, Workspace } from "../../lib/workspace";
 import { OrderDetails, statusLabel } from "./OrderDetails";
 import { mapPoint } from "../../lib/workspace";
+import { Thumbnail, ImageField } from "../../components/Media";
 import { PinPicker } from "../../components/maps/CampusMap";
 
 type Props = { data: Workspace; mutate: Mutate; section: string; onSectionChange: (section: string) => void; busy?: boolean; actionError?: string };
@@ -15,10 +16,13 @@ function ShopForm({ shop, mutate, busy }: { shop?: Shop; mutate: Mutate; busy: b
   const [location, setLocation] = useState(shop?.location ?? "Business Building");
   const [hours, setHours] = useState(shop?.operatingHours ?? "9:00 AM - 4:00 PM");
   const [pin, setPin] = useState(() => mapPoint(shop?.latitude, shop?.longitude));
+  const [logo,setLogo]=useState<string|null>();
+  const [description,setDescription]=useState(shop?.description ?? "");
+  const [landmarks,setLandmarks]=useState(shop?.landmarks ?? "");
   const [notice, setNotice] = useState("");
   return <form onSubmit={async (event) => {
     event.preventDefault(); setNotice("");
-    const body = { name: name.trim(), location: location.trim(), operatingHours: hours.trim(), pin, ...(!shop && { category: category.trim() }) };
+    const body = { logo,description,landmarks,name: name.trim(), location: location.trim(), operatingHours: hours.trim(), pin, ...(!shop && { category: category.trim() }) };
     setNotice(await mutate("/api/shop/profile", body, shop ? "PATCH" : "POST") ? "Shop details saved." : "Unable to save. Your changes are still here; please try again.");
   }}>
     <div className="form-grid">
@@ -27,6 +31,9 @@ function ShopForm({ shop, mutate, busy }: { shop?: Shop; mutate: Mutate; busy: b
       <label>Pickup location<input required minLength={2} maxLength={120} value={location} onChange={(event) => setLocation(event.target.value)} /></label>
       <label>Operating hours<input required minLength={3} maxLength={120} value={hours} onChange={(event) => setHours(event.target.value)} /></label>
     </div>
+    <ImageField label="Business logo" id={shop?.logoId} value={logo} onChange={setLogo}/>
+    <label>Location description<textarea maxLength={500} value={description} onChange={e=>setDescription(e.target.value)}/></label>
+    <label>Nearby landmarks<input maxLength={300} value={landmarks} onChange={e=>setLandmarks(e.target.value)}/></label>
     <PinPicker label="Stall pickup pin" value={pin} onChange={setPin} />
     <div className="form-actions"><button className="primary-button" disabled={busy}>{shop ? "Save shop details" : "Create my shop"}</button></div>
     {notice && <p role="status">{notice}</p>}
@@ -35,6 +42,7 @@ function ShopForm({ shop, mutate, busy }: { shop?: Shop; mutate: Mutate; busy: b
 
 function ProductEditor({ item, mutate, busy, actionError, onClose }: { item: Product | null; mutate: Mutate; busy: boolean; actionError?: string; onClose: () => void }) {
   const [name, setName] = useState(item?.name ?? "");
+  const [image,setImage]=useState<string|null>();
   const [price, setPrice] = useState(item ? String(item.price) : "");
   const [available, setAvailable] = useState(item?.available ?? true);
   const [saving, setSaving] = useState(false);
@@ -44,7 +52,7 @@ function ProductEditor({ item, mutate, busy, actionError, onClose }: { item: Pro
     <form onSubmit={async (event) => {
       event.preventDefault(); if (busy || saving) return; setSaving(true); setAttempted(true); setError("");
       try {
-        const body = { name: name.trim(), price: Number(price), ...(item ? { available } : {}) };
+        const body = { image,name: name.trim(), price: Number(price), ...(item ? { available } : {}) };
         if (await mutate(item ? `/api/shop/items/${item.id}` : "/api/shop/items", body, item ? "PATCH" : "POST")) onClose();
         else setError("Unable to save this product. Your changes are still here; please try again.");
       } catch { setError("Unable to save this product. Please try again."); }
@@ -53,6 +61,7 @@ function ProductEditor({ item, mutate, busy, actionError, onClose }: { item: Pro
       <div className="form-grid">
         <label>Product name<input required minLength={2} maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label>Price (PHP)<input type="number" required min={1} max={100000} step={1} value={price} onChange={(event) => setPrice(event.target.value)} /></label>
+        <ImageField label="Product image" value={image} id={item?.imageId} onChange={setImage}/>
         {item && <label>Availability<select value={available ? "available" : "unavailable"} onChange={(event) => setAvailable(event.target.value === "available")}><option value="available">Available</option><option value="unavailable">Unavailable</option></select></label>}
       </div>
       {error && <p className="live-warning" role="alert">{error}</p>}
@@ -72,7 +81,7 @@ export function SellerWorkspace({ data, mutate, section, onSectionChange, busy =
     {section === "products" ? <Panel>
       <div className="section-toolbar"><PanelHeader icon={Store} eyebrow={shop.name} title="Product catalog" /><button type="button" className="primary-button" data-dialog-fallback onClick={() => setEditor({ item: null })}><Plus size={17} />Add product</button></div>
       <p className="section-description">Manage the products and services customers can order from your shop.</p>
-      <div className="catalog-list">{shop.items.map((item) => <article className="catalog-row" key={item.id}><span className="product-avatar" aria-hidden="true">{item.name.slice(0, 2).toUpperCase()}</span><div className="product-info"><strong>{item.name}</strong><span className="badge" data-tone={item.available ? "success" : "neutral"}>{item.available ? "Available" : "Unavailable"}</span></div><strong className="price-label">{money(item.price)}</strong><button type="button" className="secondary-button" onClick={() => setEditor({ item })} aria-label={`Edit ${item.name}`}>Edit</button></article>)}</div>
+      <div className="catalog-list">{shop.items.map((item) => <article className="catalog-row" key={item.id}><Thumbnail id={item.imageId} name={item.name}/><div className="product-info"><strong>{item.name}</strong><span className="badge" data-tone={item.available ? "success" : "neutral"}>{item.available ? "Available" : "Unavailable"}</span></div><strong className="price-label">{money(item.price)}</strong><button type="button" className="secondary-button" onClick={() => setEditor({ item })} aria-label={`Edit ${item.name}`}>Edit</button></article>)}</div>
       {!shop.items.length && <EmptyState text="Add your first product to start building your catalog." />}
     </Panel> : null}
     <div hidden={section !== "settings"}><Panel>

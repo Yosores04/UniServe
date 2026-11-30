@@ -4,7 +4,7 @@ import { prisma } from "./prisma.js";
 export const publicUserSelect = { id: true, name: true, email: true, role: true, active: true, createdAt: true } satisfies Prisma.UserSelect;
 export const orderInclude = {
   customer: { select: publicUserSelect }, shop: { include: { items: true } }, items: true, rating: true,
-  delivery: true, chatThread: { include: { messages: { include: { sender: { select: publicUserSelect } }, orderBy: { createdAt: "asc" as const } } } }
+  delivery: true
 } satisfies Prisma.OrderInclude;
 
 export function todayStart() { const date = new Date(); date.setHours(0, 0, 0, 0); return date; }

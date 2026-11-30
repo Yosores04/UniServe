@@ -129,7 +129,8 @@ function CustomerAccount({ data, user, mutate, busy, actionError }: Props) {
         <div><strong>{approved ? "Approved" : pending ? "Pending review" : "Application rejected"}</strong>
           <p>{approved ? "Manage your products, orders and shop details." : pending ? "A campus administrator will review your shop before your products appear in the marketplace." : "Your shop application was declined. Contact a campus administrator for more details."}</p></div>
       </div>}
-      {(!shop || rejected) && <button className="primary-button profile-action" onClick={() => setApplicationOpen(true)}><ShoppingBag size={17} />{rejected ? "Revise application" : "Sell a product"}</button>}
+      {data.sellerEligible === false && <p>Ask a UniServe administrator to approve your email for entrepreneur access.</p>}
+      {data.sellerEligible !== false && (!shop || rejected) && <button className="primary-button profile-action" onClick={() => setApplicationOpen(true)}><ShoppingBag size={17} />{rejected ? "Revise application" : "Sell a product"}</button>}
       {approved && <button className="secondary-button profile-action" aria-expanded={shopOpen} onClick={() => setShopOpen(!shopOpen)}>My shop</button>}
     </Panel>
     {approved && shopOpen && <section aria-label="My shop" className="profile-shop">

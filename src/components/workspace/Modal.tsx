@@ -2,8 +2,8 @@ import { useLayoutEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-export function Modal({ title, description, onClose, busy = false, error, children }: {
-  title: string; description?: string; onClose: () => void; busy?: boolean; error?: string; children: ReactNode;
+export function Modal({ title, eyebrow = "Your storefront", description, onClose, busy = false, error, children }: {
+  title: string; eyebrow?: string; description?: string; onClose: () => void; busy?: boolean; error?: string; children: ReactNode;
 }) {
   const headingId = useId();
   const descriptionId = useId();
@@ -42,7 +42,7 @@ export function Modal({ title, description, onClose, busy = false, error, childr
   return createPortal(<div className="modal-backdrop" onClick={(event) => {
     if (event.target === event.currentTarget && !busy) onClose();
   }}><div className="modal-card" ref={dialog} role="dialog" aria-modal="true" aria-labelledby={headingId} aria-describedby={description ? descriptionId : undefined} tabIndex={-1}>
-    <header className="modal-header"><div><span className="eyebrow">Your storefront</span><h2 id={headingId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div><button type="button" className="icon-button" aria-label="Close dialog" disabled={busy} onClick={onClose}><X size={20} /></button></header>
+    <header className="modal-header"><div><span className="eyebrow">{eyebrow}</span><h2 id={headingId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div><button type="button" className="icon-button" aria-label="Close dialog" disabled={busy} onClick={onClose}><X size={20} /></button></header>
     {error && <p className="dialog-error" role="alert">{error}</p>}
     <fieldset className="modal-body" disabled={busy} aria-busy={busy}>{children}</fieldset>
     {busy && <p className="modal-saving" role="status">Saving your changes…</p>}

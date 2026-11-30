@@ -4,7 +4,7 @@ import { Capacitor, CapacitorHttp } from "@capacitor/core";
 const requestTimeout = 15000;
 
 export class ApiError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(message: string, public readonly status: number, public readonly code?: string) {
     super(message);
     this.name = "ApiError";
   }
@@ -27,7 +27,7 @@ async function androidRequest(path: string, options: RequestInit, headers: Heade
     headers: Object.fromEntries(headers),
     data: options.body ? JSON.parse(String(options.body)) : undefined,
     connectTimeout: requestTimeout,
-    readTimeout: requestTimeout,
+    readTimeout: "onProgress" in options && options.onProgress ? 180000 : requestTimeout,
     disableRedirects: true
   })]);
   if (typeof data !== "string") return { status, payload: data };
@@ -44,19 +44,37 @@ async function browserRequest(path: string, options: RequestInit, headers: Heade
   return { status: response.status, payload };
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+type ApiOptions = RequestInit & {onProgress?:(percent:number)=>void};
+
+function uploadRequest(path:string,options:ApiOptions,headers:Headers,signal:AbortSignal) {
+  return new Promise<{status:number;payload:any}>((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open(options.method ?? "POST",path);
+    xhr.withCredentials=true;
+    headers.forEach((value,key)=>xhr.setRequestHeader(key,value));
+    const abort=()=>xhr.abort();
+    xhr.onloadend=()=>signal.removeEventListener("abort",abort);
+    xhr.upload.onprogress=event=>{if(event.lengthComputable) options.onProgress?.(Math.round(100*event.loaded/event.total));};
+    xhr.onerror=xhr.onabort=()=>reject(new Error("Upload interrupted"));
+    xhr.onload=()=>{let payload=null;try{payload=JSON.parse(xhr.responseText);}catch{}resolve({status:xhr.status,payload});};
+    signal.throwIfAborted();
+    signal.addEventListener("abort",abort,{once:true});
+    xhr.send(String(options.body));
+  });
+}
+export async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body) headers.set("Content-Type", "application/json");
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (options.signal?.aborted) abort();
   options.signal?.addEventListener("abort", abort, { once: true });
-  const timeout = setTimeout(abort, requestTimeout);
+  const timeout = setTimeout(abort, options.onProgress ? 180000 : requestTimeout);
   try {
-    const request = Capacitor.getPlatform() === "android" ? androidRequest : browserRequest;
+    const request = Capacitor.getPlatform() === "android" ? androidRequest : options.onProgress ? uploadRequest : browserRequest;
     const { status, payload } = await request(path, options, headers, controller.signal);
     if (status === 204) return undefined as T;
-    if (status < 200 || status >= 300) throw new ApiError(payload?.message ?? "The server could not complete the request. Please try again.", status);
+    if (status < 200 || status >= 300) throw new ApiError(payload?.message ?? "The server could not complete the request. Please try again.", status, payload?.error);
     if (payload == null) throw new ApiError("The API is unavailable. Check that the backend is running.", status);
     return payload;
   } catch (error) {

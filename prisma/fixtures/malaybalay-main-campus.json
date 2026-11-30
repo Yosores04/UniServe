@@ -1,0 +1,144 @@
+{
+  "source": "Copyright OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/way/179731388 (version 9). Landmark nodes: 8127488417, 8129019417, 8129019517, 8129019617, 8129019618, 8129020117, 8129020118, 8137069817, 8172785917",
+  "ring": [
+    [
+      125.1243223,
+      8.1579638
+    ],
+    [
+      125.1244766,
+      8.1578284
+    ],
+    [
+      125.1244189,
+      8.1577607
+    ],
+    [
+      125.1244792,
+      8.1577089
+    ],
+    [
+      125.1245275,
+      8.1577633
+    ],
+    [
+      125.1252571,
+      8.1571102
+    ],
+    [
+      125.1252303,
+      8.1570823
+    ],
+    [
+      125.1252893,
+      8.1570292
+    ],
+    [
+      125.1248011,
+      8.1565022
+    ],
+    [
+      125.1251699,
+      8.1561092
+    ],
+    [
+      125.1248145,
+      8.1557695
+    ],
+    [
+      125.1247135,
+      8.155646
+    ],
+    [
+      125.1250944,
+      8.1552544
+    ],
+    [
+      125.1246821,
+      8.1547935
+    ],
+    [
+      125.1245274,
+      8.1546207
+    ],
+    [
+      125.123692,
+      8.15516
+    ],
+    [
+      125.1237041,
+      8.1551793
+    ],
+    [
+      125.1226084,
+      8.1559605
+    ],
+    [
+      125.1230737,
+      8.156532
+    ],
+    [
+      125.1234009,
+      8.1569073
+    ],
+    [
+      125.1235918,
+      8.1571262
+    ],
+    [
+      125.124287,
+      8.1579236
+    ],
+    [
+      125.1243223,
+      8.1579638
+    ]
+  ],
+  "landmarks": [
+    {
+      "name": "BukSU University Library",
+      "latitude": 8.156169,
+      "longitude": 125.1246936
+    },
+    {
+      "name": "BukSU College of Business",
+      "latitude": 8.1562881,
+      "longitude": 125.1249082
+    },
+    {
+      "name": "University Cafeteria",
+      "latitude": 8.1569361,
+      "longitude": 125.1247184
+    },
+    {
+      "name": "BukSU University Press",
+      "latitude": 8.157584,
+      "longitude": 125.1241852
+    },
+    {
+      "name": "Bukidnon Studies Center Museum",
+      "latitude": 8.1565446,
+      "longitude": 125.124443
+    },
+    {
+      "name": "BukSU Research & Extension Building",
+      "latitude": 8.1563505,
+      "longitude": 125.124301
+    },
+    {
+      "name": "BukSU Office of Student Services",
+      "latitude": 8.1566208,
+      "longitude": 125.1243447
+    },
+    {
+      "name": "BukSU College of Technology",
+      "latitude": 8.1566325,
+      "longitude": 125.1236924
+    },
+    {
+      "name": "BukSU College of Arts and Sciences",
+      "latitude": 8.1564332,
+      "longitude": 125.1241952
+    }
+  ]
+}

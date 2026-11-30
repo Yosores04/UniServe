@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { sellerEligible } from "../modules/auth/eligibility.js";
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../db/prisma.js";
 
@@ -29,7 +30,7 @@ export async function authenticate(request: Request, response: Response, next: N
   }
 
   const session = await prisma.session.findUnique({ where: { tokenHash: hashSessionToken(token) }, include: { user: true } });
-  if (!session || session.expiresAt <= new Date() || !session.user.active) {
+  if (!session || session.expiresAt <= new Date() || !session.user.active || (session.user.role === "SHOP" && !await sellerEligible(session.user.email))) {
     response.clearCookie("uniserve_session");
     response.status(401).json({ error: "UNAUTHENTICATED", message: "Your session has expired." });
     return;

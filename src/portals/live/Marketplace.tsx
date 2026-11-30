@@ -5,9 +5,11 @@ import type { LiveOrder, Mutate, Product, Shop, Workspace } from "../../lib/work
 import { OrderDetails, statusLabel } from "./OrderDetails";
 import CampusMap, { PinPicker } from "../../components/maps/CampusMap";
 import { mapPoint, type MapPoint } from "../../lib/workspace";
+import {Thumbnail} from "../../components/Media";
+import {useCampus,campusPoint} from "../../lib/campus";
+import {PrintFields,encodeFile,defaultPrint,printPattern} from "./PrintDocuments";
 import "./marketplace.css";
 
-const points = ["Main Gate", "Student Center", "University Library", "College of Technologies", "Admin Building", "Main Canteen", "Business Building"];
 const services = [
   { name: "Food", label: "Food", icon: Coffee, match: /food|meal|canteen|snack|coffee|drink|bak(e|ery)|pastr|treat|dessert|café|cafe/i },
   { name: "Printing", label: "Printing", icon: Printer, match: /print|photocopy|xerox|binding/i },
@@ -32,6 +34,10 @@ function historyView(): View {
 }
 
 export function Marketplace({ data, mutate, section, onSectionChange, busy = false }: { data: Workspace; mutate: Mutate; section: string; onSectionChange: (section: string) => void; busy?: boolean; actionError?: string }) {
+  const area=useCampus();
+  const [files,setFiles]=useState<File[]>([]);
+  const [printOptions,setPrintOptions]=useState(defaultPrint);
+  const [progress,setProgress]=useState<number|null>(null);
   const [view, setView] = useState<View>(historyView);
   const [search, setSearch] = useState("");
   const [catalogSearch, setCatalogSearch] = useState("");
@@ -61,9 +67,10 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
   });
   const catalog = shop ? productsFor(shop, service).filter((item) => item.name.toLowerCase().includes(catalogSearch.trim().toLowerCase())) : [];
   const markers = shops.flatMap(({ seller }) => {
-    const point = mapPoint(seller.latitude, seller.longitude);
+    const point = campusPoint(area,seller.location,mapPoint(seller.latitude, seller.longitude));
     return point ? [{ id: seller.id, label: seller.name, ...point }] : [];
   });
+  const printable=Boolean(shop && (service==="Printing" || service==="Marketplace") && printPattern.test([shop.category,shop.name,...selected.map(p=>p.name)].join(" ")));
   const highlighted = shops.find(({ seller }) => seller.id === selectedStall)?.seller;
   const newestFirst = [...data.orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const latest = newestFirst.find(active);
@@ -85,6 +92,8 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
     else window.history.replaceState(state, "", window.location.href);
     requestAnimationFrame(() => document.getElementById("market-step")?.focus());
   }
+
+  useEffect(()=>{setFiles([]);setPrintOptions(defaultPrint);},[shopId,service]);
 
   function openShop(seller: Shop, product?: Product) {
     setCatalogSearch(product?.name ?? "");
@@ -110,21 +119,29 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
 
   async function checkout(event: FormEvent) {
     event.preventDefault();
-    if (busy || !shop) return;
+    if (busy || progress!==null || !shop) return;
     if (!shop.open || !selected.length) { setNotice("Choose an available item from an open shop."); return; }
     if (!dropoff.trim() || dropoff.trim().toLowerCase() === shop.location.trim().toLowerCase()) {
       setNotice("Enter a drop-off different from the pickup location."); return;
     }
+    if(!campusPoint(area,shop.location,mapPoint(shop.latitude,shop.longitude)) || !campusPoint(area,dropoff,dropoffPin)){
+      setNotice("Choose a verified campus landmark or an in-campus drop-off pin. The pickup location must also be verified.");return;
+    }
     if (step === "basket") { navigate({ ...view, step: "review" }); return; }
     if (step !== "review") return;
-    const ok = await mutate("/api/customer/orders", {
-      shopId, serviceType: service, pickupPoint: shop.location, dropoffPoint: dropoff.trim(),
+    setProgress(-1);
+    let ok=false;
+    try {
+    const documents=printable ? await Promise.all(files.map(encodeFile)) : [];
+    ok = await mutate("/api/customer/orders", {
+      shopId, serviceType: printable ? "Printing" : service, ...(printable && {documents,printOptions}), pickupPoint: shop.location, dropoffPoint: dropoff.trim(),
       customerNote: note.trim(), paymentMethod: payment, dropoffPin,
       items: selected.map((item) => ({ shopItemId: item.id, quantity: quantities[item.id] })),
-    });
+    }, "POST", documents.length ? setProgress : undefined);
+    }catch{setNotice("Unable to read the selected files.");return;}finally{setProgress(null);}
     if (!ok) { setNotice("Unable to place your order. Your basket is saved here."); return; }
     setQuantities((previous) => ({ ...previous, ...Object.fromEntries(shop.items.map((item) => [item.id, 0])) }));
-    setNote(""); setFilter("Active"); setCatalogSearch("");
+    setFiles([]);setPrintOptions(defaultPrint);setNote(""); setFilter("Active"); setCatalogSearch("");
     navigate(home, false);
     onSectionChange("orders");
     setNotice("Order placed. You can track your delivery below.");
@@ -136,7 +153,7 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
   function productRow(item: Product) {
     const quantity = quantities[item.id] ?? 0;
     return <article className="catalog-row" key={item.id}>
-      <div className="product-info"><strong>{item.name}</strong><span>{money(item.price)}{!item.available && " · Unavailable"}</span></div>
+      <Thumbnail id={item.imageId} name={item.name}/><div className="product-info"><strong>{item.name}</strong><span>{money(item.price)}{!item.available && " · Unavailable"}</span></div>
       <div className="market-quantity">
         <button type="button" aria-label={`Remove one ${item.name}`} disabled={!quantity} onClick={() => setQuantities((old) => ({ ...old, [item.id]: Math.max(0, (old[item.id] ?? 0) - 1) }))}>−</button>
         <input aria-label={`Quantity for ${item.name}`} type="number" inputMode="numeric" min={0} max={99} disabled={!shop?.open || !item.available} value={quantity} onChange={(event) => {
@@ -163,10 +180,10 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
           <button type="button" className="chip-button" aria-pressed={mapVisible} onClick={() => setMapVisible(true)}><MapPin size={16} />Map</button>
         </div>
         {mapVisible ? <>
-          <CampusMap markers={markers} onSelect={setSelectedStall} />
+          <CampusMap focused={selectedStall} markers={markers} onSelect={setSelectedStall} />
           {shops.length > markers.length && <p className="section-description">{shops.length - markers.length} matching shops have no pickup pin yet. Find them in List.</p>}
           {highlighted && <article className="market-shop"><button type="button" className="market-shop-link" onClick={() => openShop(highlighted)}>
-            <strong>{highlighted.name}</strong><span>{highlighted.open ? "Open" : "Closed"} · {highlighted.location}</span>
+            <Thumbnail id={highlighted.logoId} name={highlighted.name}/><strong>{highlighted.name}</strong><span>{highlighted.description}</span><span>{highlighted.landmarks}</span>{!markers.some(m=>m.id===highlighted.id) && <span>Pickup pin unavailable</span>}<span>{highlighted.open ? "Open" : "Closed"} · {highlighted.location}</span>
             <span className="market-shop-action">View products <ArrowRight size={15} /></span>
           </button></article>}
         </> : <div className="market-shops">{shops.map(({ seller, hits, products }) =>
@@ -177,7 +194,8 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
               <span>{seller.operatingHours} · {products.filter((item) => item.available).length} available</span>
               <span className="market-shop-action">Browse products <ArrowRight size={15} /></span>
             </button>
-            {hits.map((item) => <button className="market-hit" key={item.id} type="button" onClick={() => openShop(seller, item)}><span>{item.name}</span><strong>{money(item.price)}</strong></button>)}
+            <button type="button" className="shop-location-shortcut" aria-label={`Show ${seller.name} on campus map`} onClick={()=>{setSelectedStall(seller.id);setMapVisible(true);}}><Thumbnail id={seller.logoId} name={seller.name}/></button>
+            {hits.map((item) => <button className="market-hit" key={item.id} type="button" onClick={() => openShop(seller, item)}><Thumbnail id={item.imageId} name={item.name}/><span>{item.name}</span><strong>{money(item.price)}</strong></button>)}
           </article>)}</div>}
         {!shops.length && <EmptyState text={data.shops.length ? "No shops or products match. Try another service or search." : "No verified shops yet."} />}
       </Panel>
@@ -203,16 +221,19 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
             {!count && <EmptyState text="Your basket is empty. Browse products to add an item." />}
             <div className="form-grid">
               <label>Pickup<input value={shop.location} readOnly /></label>
-              <label>Drop-off<input required maxLength={120} list="campus-locations" value={dropoff} onChange={(event) => setDropoff(event.target.value)} /><datalist id="campus-locations">{points.map((point) => <option key={point} value={point} />)}</datalist></label>
+              <label>Drop-off<input required maxLength={120} list="campus-locations" value={dropoff} onChange={(event) => {setDropoff(event.target.value);setDropoffPin(null);}} /><datalist id="campus-locations">{area.landmarks.map((point) => <option key={point.name} value={point.name} />)}</datalist></label>
               <label>Payment<select value={payment} onChange={(event) => setPayment(event.target.value)}><option value="COD">Cash on delivery</option><option value="EWALLET">E-wallet</option></select></label>
             </div><PinPicker label="Drop-off pin" value={dropoffPin} onChange={setDropoffPin} />
+            {printable && <PrintFields files={files} onFiles={setFiles} options={printOptions} onOptions={setPrintOptions}/>}
             <label>Instructions<textarea maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Delivery notes or request details" /></label>
           </> : <><dl className="market-review"><dt>Pickup</dt><dd>{shop.location}</dd><dt>Drop-off</dt><dd>{dropoff.trim()}</dd><dt>Payment</dt><dd>{payment === "COD" ? "Cash on delivery" : "E-wallet"}</dd>{note.trim() && <><dt>Instructions</dt><dd>{note.trim()}</dd></>}</dl>
-            {selected.map((item) => <div className="summary-line" key={item.id}><span>{quantities[item.id]} × {item.name}</span><strong>{money(item.price * quantities[item.id])}</strong></div>)}</>}
+            {printable && <p>{printOptions.copies} copies · {printOptions.paper} · {printOptions.color} · {printOptions.sides}{files.map((file,i)=><span key={i}> · {file.name} ({Math.ceil(file.size/1024)} KB)</span>)}</p>}
+            {selected.map((item) => <div className="summary-line" key={item.id}><Thumbnail id={item.imageId} name={item.name}/><span>{quantities[item.id]} × {item.name}</span><strong>{money(item.price * quantities[item.id])}</strong></div>)}</>}
           {payment === "EWALLET" && <p className="section-description">E-wallet payments are arranged separately.</p>}
           <div className="summary-line"><span>Subtotal</span><span>{money(subtotal)}</span></div><div className="summary-line"><span>Delivery fee</span><span>{money(count ? fee : 0)}</span></div>
           <div className="total-line"><strong>Total</strong><strong>{money(count ? subtotal + fee : 0)}</strong></div>
-          <button className="primary-button full" disabled={busy || !shop.open || !count}>{step === "basket" ? "Review order" : busy ? "Placing order…" : "Place order"}</button>
+          {progress!==null && files.length>0 && <p role="status">{progress<0 ? "Preparing and submitting documents…" : progress===100 ? "Upload complete. Saving order…" : "Uploading "+progress+"%"}</p>}
+          <button className="primary-button full" disabled={busy || progress!==null || !shop.open || !count}>{step === "basket" ? "Review order" : busy ? "Placing order…" : "Place order"}</button>
         </Panel>
       </form>}
     </>)}

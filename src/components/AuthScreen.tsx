@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { apiRequest } from "../lib/apiClient";
 import { LockKeyhole } from "lucide-react";
 import { Brand } from "./Brand";
 import type { AuthUser } from "../lib/auth";
@@ -18,6 +19,14 @@ export function AuthScreen({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  const [domains, setDomains] = useState<string[] | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<{ institutionalDomains: string[] }>("/api/auth/policy", { signal: controller.signal })
+      .then(policy => setDomains(policy.institutionalDomains)).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  const restricted = mode === "signup" && role === "customer";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,10 +35,12 @@ export function AuthScreen({
     setBusy(true);
     setError("");
     try {
-      const user =
-        mode === "login"
-          ? await loginWithApi(email.trim(), password)
-          : await registerWithApi(name.trim(), email.trim(), password, role);
+      if (restricted && domains && !domains.includes(email.trim().toLowerCase().split("@")[1])) {
+        throw new Error(`Use an institutional email ending in ${domains.map(d => "@" + d).join(" or ")}.`);
+      }
+      const user = mode === "login"
+        ? await loginWithApi(email.trim(), password)
+        : await registerWithApi(name.trim(), email.trim(), password, role);
       onAuthenticated(user);
     } catch (submitError) {
       setError(
@@ -123,12 +134,13 @@ export function AuthScreen({
                 value={role}
                 onChange={(event) => setRole(event.target.value as Role)}
               >
-                <option value="customer">Student / customer</option>
+                <option value="customer">Student, faculty or staff customer</option>
                 <option value="courier">Courier</option>
                 <option value="store">Entrepreneur</option>
               </select>
             </label>
           )}
+          {restricted && domains && <p className="auth-note">Accepted email domains: {domains.join(", ")}</p>}
           {error && (
             <p className="auth-error" role="alert">
               {error}

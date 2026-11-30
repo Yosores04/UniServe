@@ -15,14 +15,16 @@ export async function getCurrentUser() {
   return toAuthUser(response.user);
 }
 
+type AuthResult = { user: ServerUser };
+
 export async function loginWithApi(email: string, password: string) {
-  const response = await apiRequest<{ user: ServerUser }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+  const response = await apiRequest<AuthResult>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
   return toAuthUser(response.user);
 }
 
 export async function registerWithApi(name: string, email: string, password: string, role: Role) {
   const roleMap: Record<Role, ServerRole> = { customer: "CUSTOMER", courier: "RIDER", store: "SHOP", admin: "ADMIN" };
-  const response = await apiRequest<{ user: ServerUser }>("/api/auth/register", { method: "POST", body: JSON.stringify({ name, email, password, role: roleMap[role] }) });
+  const response = await apiRequest<AuthResult>("/api/auth/register", { method: "POST", body: JSON.stringify({ name, email, password, role: roleMap[role] }) });
   return toAuthUser(response.user);
 }
 

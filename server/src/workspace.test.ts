@@ -3,16 +3,17 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { prisma } from "./db/prisma.js";
 
+import { verifiedAgent } from "../test/verified-agent.js";
+import type { Role } from "@prisma/client";
+
 const app = createApp();
 async function login(email: string, password: string) {
   const agent = request.agent(app);
   expect((await agent.post("/api/auth/login").send({ email, password })).status).toBe(200);
   return agent;
 }
-async function register(role: string) {
-  const agent = request.agent(app);
-  expect((await agent.post("/api/auth/register").send({ name: "Test Person", email: `${role.toLowerCase()}-${crypto.randomUUID()}@test.local`, password: "Password123!", role })).status).toBe(201);
-  return agent;
+async function register(role: Role) {
+  return (await verifiedAgent(app, role)).agent;
 }
 describe("Shared marketplace", () => {
   it("saves customer contact details for the signed-in account", async () => {
@@ -79,6 +80,7 @@ describe("Shared marketplace", () => {
   });
   it("runs seller onboarding, scoped orders, atomic claims, ordered delivery, chat, ratings and complaints", async () => {
     const admin = await login("admin@uniserve.local", "Admin123!");
+    const startingRevenue = (await admin.get("/api/admin/reports/overview").expect(200)).body.totals.revenue;
     const buyer = await register("CUSTOMER");
     const stranger = await register("CUSTOMER");
     const seller = await register("SHOP");
@@ -105,7 +107,7 @@ describe("Shared marketplace", () => {
     const id = placed.body.order.id;
     expect((await stranger.get(`/api/customer/orders/${id}`)).status).toBe(404);
     expect((await stranger.post(`/api/customer/orders/${id}/messages`).send({ content: "intrusion" })).status).toBe(404);
-    expect((await buyer.post(`/api/customer/orders/${id}/messages`).send({ content: " Meet at lobby " })).status).toBe(201);
+    expect((await buyer.post(`/api/customer/orders/${id}/messages`).send({ content: " Meet at lobby " })).status).toBe(404);
     expect((await seller.patch(`/api/shop/orders/${id}/status`).send({ status: "READY_FOR_PICKUP" })).status).toBe(409);
     expect((await seller.patch(`/api/shop/orders/${id}/status`).send({ status: "COMPLETED" })).status).toBe(409);
     for (const rider of [courier, rival]) {
@@ -124,6 +126,28 @@ describe("Shared marketplace", () => {
     expect((await seller.patch(`/api/shop/orders/${id}/status`).send({ status: "PREPARING" })).status).toBe(200);
     expect((await seller.patch(`/api/shop/orders/${id}/status`).send({ status: "READY_FOR_PICKUP" })).status).toBe(200);
     expect((await winner.post(`/api/rider/deliveries/${id}/messages`).send({ content: "On my way" })).status).toBe(201);
+    const customerRoom = `/api/chat/${id}/customer`;
+    const shopRoom = `/api/chat/${id}/shop`;
+    await buyer.post(customerRoom).send({ content: " Meet at lobby " }).expect(201);
+    await seller.post(shopRoom).send({ content: "Package ready" }).expect(201);
+    await stranger.get(customerRoom).expect(404);
+    await loser.get(shopRoom + "/updates").expect(404);
+    await buyer.get(shopRoom).expect(404);
+    await seller.get(customerRoom).expect(404);
+    await admin.get(customerRoom).expect(404);
+    const visible = await winner.get(shopRoom).expect(200);
+    expect(visible.body.messages.map((row: { content: string }) => row.content)).toEqual(["Package ready"]);
+    const last = visible.body.messages[0].id;
+    const waiting = winner.get(shopRoom + "/updates?last=" + last).expect(204).then(result => result.status);
+    await seller.post(shopRoom).send({ content: "Pick up at the counter" }).expect(201);
+    expect(await waiting).toBe(204);
+    const notices = (await winner.get("/api/workspace")).body.unreadChats;
+    expect(notices).toEqual(expect.arrayContaining([{ orderId: id, channel: "shop", count: 2 }, { orderId: id, channel: "customer", count: 1 }]));
+    await winner.post(shopRoom + "/read").send({ ids: [last] }).expect(204);
+    expect((await winner.get("/api/workspace")).body.unreadChats).toContainEqual({ orderId: id, channel: "shop", count: 1 });
+    expect((await buyer.get(customerRoom)).text).not.toContain("Package ready");
+    expect((await buyer.get(`/api/customer/orders/${id}`)).body.order).not.toHaveProperty("chatThread");
+    expect((await seller.get("/api/shop/orders")).text).not.toContain("Meet at lobby");
     for (const status of ["PICKED_UP", "ON_THE_WAY", "DELIVERED"]) expect((await winner.patch(`/api/rider/deliveries/${id}/status`).send({ status })).status).toBe(200);
     expect((await winner.patch(`/api/rider/deliveries/${id}/status`).send({ status: "DELIVERED" })).status).toBe(409);
     expect((await winner.get("/api/workspace")).body.rider).toMatchObject({ earningsToday: 25, deliveriesToday: 1 });
@@ -140,7 +164,10 @@ describe("Shared marketplace", () => {
     expect((await admin.patch(`/api/admin/complaints/${complaint.body.complaint.id}`).send({ status: "RESOLVED", resolution: "Shared feedback" })).status).toBe(200);
     const snapshot = (await buyer.get("/api/workspace")).body;
     expect(snapshot.orders).toHaveLength(1);
-    expect(snapshot.orders[0].chatThread.messages).toHaveLength(2);
+    expect(snapshot.orders[0]).not.toHaveProperty("chatThread");
+    expect((await buyer.get(customerRoom)).body.messages).toHaveLength(2);
+    await winner.post(shopRoom).send({ content: "Late message" }).expect(409);
+    await buyer.post(`/api/customer/orders/${id}/messages`).send({ content: "Late message" }).expect(409);
     expect(snapshot.orders[0].shopStatus).toBe("COMPLETED");
     expect((await seller.get("/api/workspace")).body.shops.map((s: any) => s.id)).toEqual([shopId]);
     for (const path of ["/api/workspace", "/api/admin/orders", "/api/admin/shops", "/api/admin/riders", "/api/admin/complaints"]) expect((await admin.get(path)).text).not.toContain("passwordHash");
@@ -149,7 +176,7 @@ describe("Shared marketplace", () => {
     const cancelled = await buyer.post("/api/customer/orders").send(payload);
     expect((await buyer.post(`/api/customer/orders/${cancelled.body.order.id}/cancel`)).status).toBe(200);
     expect((await seller.patch(`/api/shop/orders/${cancelled.body.order.id}/status`).send({ status: "PREPARING" })).status).toBe(409);
-    expect((await admin.get("/api/admin/reports/overview")).body.totals.revenue).toBe(175);
+    expect((await admin.get("/api/admin/reports/overview")).body.totals.revenue).toBe(startingRevenue + 175);
   });
   it("scopes seller catalog writes, hides pending customer details, rejects unavailable products and races cancellation with claim", async () => {
     const admin = await login("admin@uniserve.local", "Admin123!");

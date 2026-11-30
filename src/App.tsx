@@ -1,3 +1,4 @@
+import { ChatNotices, ChatNotifications } from "./portals/live/TransactionChat";
 import { Brand } from "./components/Brand";
 import { useEffect, useState, type ElementType } from "react";
 import { ArrowDownLeft, CheckCheck, CircleDollarSign, Package, ShieldCheck, ShoppingBag, Sparkles, Star, Store, TrendingUp, Users } from "lucide-react";
@@ -31,7 +32,7 @@ function Metrics({ user, data }: { user: AuthUser; data: Workspace }) {
     { label: "Available requests", value: data.orders.filter((order) => order.status === "PENDING" && !order.riderId).length, detail: "Around your campus", icon: ArrowDownLeft },
     { label: "Completed today", value: data.rider?.deliveriesToday ?? 0, detail: "Delivered with a little care", icon: CheckCheck },
   ] : user.role === "admin" ? [
-    { label: "Active orders", value: active.length, detail: "Across all campus services", icon: Package },
+    { label: "Active orders", value: data.adminActiveCount ?? active.length, detail: "Across all campus services", icon: Package },
     { label: "Open shops", value: data.shops.filter((item) => item.open && item.verification === "VERIFIED").length, detail: `${data.shops.length} registered campus businesses`, icon: Store },
     { label: "Pending approvals", value: data.shops.filter((item) => item.verification === "PENDING").length + data.riders.filter((item) => !item.verified).length, detail: "New partners waiting to join", icon: ShieldCheck, tone: "gold" },
     { label: "Community members", value: data.users.length, detail: "The people making it happen", icon: Users },
@@ -78,7 +79,8 @@ function Dashboard({ user, onSignedOut }: { user: AuthUser; onSignedOut: () => v
   return <WorkspaceShell user={displayUser} section={section} onSectionChange={navigate} connected={!live.connectionError} syncing={live.busy} lastSynced={live.lastSynced} onRefresh={() => void live.refresh()} onLogout={() => void logout()} signingOut={signingOut}>
     {(live.connectionError || live.actionError || logoutError) && <p role="alert" className="live-warning">{live.actionError || live.connectionError || logoutError}</p>}
     {!live.data && <div className="workspace-loading" role="status"><span className="loading-orbit" /><h2>{live.connectionError ? "Let’s get you reconnected." : "Getting your workspace ready."}</h2><p>{live.connectionError ? "Keep the laptop and API running. We’ll try again shortly." : "Your campus is just a moment away."}</p></div>}
-    {live.data && <>
+    {live.data && <ChatNotices.Provider value={live.data.unreadChats ?? []}>
+      <ChatNotifications />
       {user.role !== "customer" && <Metrics user={user} data={live.data} />}
       <fieldset className="live-workspace" disabled={live.busy || Boolean(live.connectionError)} aria-busy={live.busy}>
         {user.role === "customer" && <>
@@ -89,7 +91,7 @@ function Dashboard({ user, onSignedOut }: { user: AuthUser; onSignedOut: () => v
         {user.role === "courier" && <RiderWorkspace {...shared} />}
         {user.role === "admin" && <AdminWorkspace {...shared} />}
       </fieldset>
-    </>}
+    </ChatNotices.Provider>}
   </WorkspaceShell>;
 }
 

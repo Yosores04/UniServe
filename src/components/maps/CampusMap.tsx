@@ -1,13 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import type { Map as LibreMap } from "maplibre-gl";
-import { mapPoint, type MapPoint } from "../../lib/workspace";
+import { type MapPoint } from "../../lib/workspace";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./campusMap.css";
+import {useCampus,withinCampus} from "../../lib/campus";
 
 export type CampusMarker = MapPoint & { id: string; label: string };
 type MapProps = {
-  markers: CampusMarker[];
+  markers: CampusMarker[]; focused?:string;
   onPick?: (point: MapPoint) => void;
   onSelect?: (id: string) => void;
 };
@@ -17,7 +18,9 @@ const campusCenter: [number, number] = [125.12485, 8.157416];
 const styleUrl = import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
 const trackingSymbols = new Map([["pickup", "P"], ["dropoff", "D"], ["courier", "C"]]);
 
-export default function CampusMap({ markers, onPick, onSelect }: MapProps) {
+export default function CampusMap({ markers, onPick, onSelect, focused }: MapProps) {
+  const area=useCampus();
+  const [outside,setOutside]=useState(false);
   const container = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onPick, onSelect });
   callbacks.current = { onPick, onSelect };
@@ -25,13 +28,13 @@ export default function CampusMap({ markers, onPick, onSelect }: MapProps) {
   const [failed, setFailed] = useState(false);
   const camera = useRef<{ map: LibreMap; pins: string } | null>(null);
   // Polling parents often supply a fresh array containing the same pins.
-  const signature = JSON.stringify(markers.filter(pin => mapPoint(pin.latitude, pin.longitude)).map(({ id, label, latitude, longitude }) => ({ id, label, latitude, longitude })));
+  const signature = JSON.stringify(markers.filter(pin => withinCampus(area.ring,pin)).map(({ id, label, latitude, longitude }) => ({ id, label, latitude, longitude })));
   const pins = useMemo(() => JSON.parse(signature) as CampusMarker[], [signature]);
   const selectable = Boolean(onSelect);
   const tracking = !onPick && !onSelect && pins.length > 0 && pins.every(pin => trackingSymbols.has(pin.id));
 
   useEffect(() => {
-    if (failed) return;
+    if (failed || !area.ring.length) return;
     let cancelled = false;
     let map: LibreMap | undefined;
     let observer: ResizeObserver | undefined;
@@ -41,15 +44,26 @@ export default function CampusMap({ markers, onPick, onSelect }: MapProps) {
       try {
         const lib = await import("maplibre-gl");
         if (cancelled || !container.current) return;
-        map = new lib.Map({ container: container.current, style: styleUrl, center: campusCenter, zoom: 16, attributionControl: { compact: false } });
+        const bounds = new lib.LngLatBounds();
+        area.ring.forEach(p=>bounds.extend(p));
+        map = new lib.Map({ maxBounds:bounds, minZoom:15, renderWorldCopies:false, container: container.current, style: styleUrl, center: campusCenter, zoom: 16, attributionControl: { compact: false } });
         map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
         map.on("error", unavailable);
         map.on("webglcontextlost", unavailable);
         map.on("load", () => {
           window.clearTimeout(timeout);
-          if (!cancelled && map) setLoaded({ map, lib });
+          if (!cancelled && map) {
+            map.addSource("campus-area",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[area.ring]}}});
+            map.addLayer({id:"campus-outline",source:"campus-area",type:"line",paint:{"line-color":"#274ab6","line-width":2}});
+            setLoaded({ map, lib });
+          }
         });
-        map.on("click", ({ lngLat }) => callbacks.current.onPick?.({ latitude: lngLat.lat, longitude: lngLat.wrap().lng }));
+        map.on("click", ({ lngLat }) => {
+          if (!callbacks.current.onPick) return;
+          const point={latitude:lngLat.lat,longitude:lngLat.wrap().lng};
+          const inside=withinCampus(area.ring,point); setOutside(!inside);
+          if(inside) callbacks.current.onPick(point);
+        });
         observer = new ResizeObserver(() => map?.resize());
         observer.observe(container.current);
       } catch { unavailable(); }
@@ -64,17 +78,20 @@ export default function CampusMap({ markers, onPick, onSelect }: MapProps) {
       map?.remove();
       setLoaded(null);
     };
-  }, [failed]);
+  }, [failed,area]);
 
   useEffect(() => {
     if (!loaded || failed) return;
     const { lib, map } = loaded;
     const bounds = new lib.LngLatBounds();
-    const rendered = pins.map(pin => {
+    const landmarkPins=area.landmarks.map(p=>({...p,id:"landmark:"+p.name,label:p.name}));
+    const rendered = [...pins,...landmarkPins].map(pin => {
       const position: [number, number] = [pin.longitude, pin.latitude];
-      bounds.extend(position);
-      const element = document.createElement(selectable ? "button" : "div");
+      if (!pin.id.startsWith("landmark:")) bounds.extend(position);
+      const element = document.createElement(selectable && !pin.id.startsWith("landmark:") ? "button" : "div");
       element.className = "campus-map-marker";
+      element.dataset.focused=String(pin.id===focused);
+      if(pin.id.startsWith("landmark:")) element.dataset.landmark="true";
       if (tracking) {
         element.dataset.trackingPin = pin.id;
         element.dataset.symbol = trackingSymbols.get(pin.id);
@@ -94,15 +111,18 @@ export default function CampusMap({ markers, onPick, onSelect }: MapProps) {
     });
     const pinIds = pins.map(pin => pin.id).join(",");
     if (!tracking || camera.current?.map !== map || camera.current.pins !== pinIds) {
-      if (pins.length > 1) map.fitBounds(bounds, { padding: 42, maxZoom: 17, duration: 0 });
+      const focus=pins.find(pin=>pin.id===focused);
+      if(focus) map.jumpTo({center:[focus.longitude,focus.latitude],zoom:18});
+      else if (pins.length > 1) map.fitBounds(bounds, { padding: 42, maxZoom: 17, duration: 0 });
       else if (pins.length === 1) map.jumpTo({ center: bounds.getCenter() });
       camera.current = { map, pins: pinIds };
     }
     return () => { rendered.forEach(marker => marker.remove()); };
-  }, [loaded, failed, pins, selectable, tracking]);
+  }, [loaded, failed, pins, selectable, tracking, focused, area]);
 
   return <div className="campus-map">
-    {failed ? <div className="campus-map-fallback">
+    {outside && <p role="status">Choose a point inside the campus boundary.</p>}
+    {!area.ring.length ? <p role="status">The approved campus map is unavailable.</p> : failed ? <div className="campus-map-fallback">
       <MapPin aria-hidden="true" size={22} />
       <p role="status">Campus map unavailable.</p>
       <button className="chip-button" type="button" onClick={() => setFailed(false)}>Retry map</button>
@@ -126,6 +146,7 @@ type PickerProps = { value: MapPoint | null; onChange: (point: MapPoint | null) 
 export function PinPicker({ value, onChange, label }: PickerProps) {
   const [open, setOpen] = useState(false);
   const panel = useId();
+  const area=useCampus();
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   useEffect(() => {
@@ -133,7 +154,7 @@ export function PinPicker({ value, onChange, label }: PickerProps) {
     setLng(value?.longitude.toString() ?? "");
   }, [value?.latitude, value?.longitude, open]);
   const draft = { latitude: Number(lat), longitude: Number(lng) };
-  const canApply = lat.trim() !== "" && lng.trim() !== "" && Boolean(mapPoint(draft.latitude, draft.longitude));
+  const canApply = lat.trim() !== "" && lng.trim() !== "" && withinCampus(area.ring,draft);
   function pick(point: MapPoint) {
     onChange({ latitude: Number(point.latitude.toFixed(6)), longitude: Number(point.longitude.toFixed(6)) });
   }

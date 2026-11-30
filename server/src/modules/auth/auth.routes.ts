@@ -2,10 +2,13 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../db/prisma.js";
 import { authenticate, hashSessionToken } from "../../middleware/authenticate.js";
-import { createSession, login, register, sessionCookie } from "./auth.service.js";
+import { login, register, sessionCookie } from "./auth.service.js";
+import { institutionalDomains } from "./eligibility.js";
 
 const authRouter = Router();
-const credentials = z.object({ email: z.string().trim().email().max(254), password: z.string().min(6).max(200) });
+const address = z.string().trim().email().max(254);
+const credentials = z.object({ email: address, password: z.string().min(6).max(200) });
+authRouter.get("/policy", (_req, res) => res.json({ institutionalDomains: institutionalDomains() }));
 
 function publicUser(user: { id: string; name: string; email: string; role: string }) {
   return { id: user.id, name: user.name, email: user.email, role: user.role };

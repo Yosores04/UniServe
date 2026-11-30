@@ -8,15 +8,25 @@ Deploy the web admin and API together with the [Render pilot setup](docs/cloud-p
 
 After the hosted service is tested, follow the [Android release guide](docs/android-public-release.md) and attach the signed `UniServe.apk` to a stable GitHub Release. To launch the landing page, merge the reviewed Pages workflow into the default branch, enable **Settings → Pages → GitHub Actions**, and run **Publish UniServe landing page** from Actions. It deploys only the `landing/` directory. The QR opens the stable project Pages URL so existing posters continue working after APK updates. Check the QR and installation on an Android phone before distributing it.
 
+## Account registration
+
+Students, faculty and staff register as customers using an email at `buksu.edu.ph` or `student.buksu.edu.ph`. Successful registration signs the user in immediately. Existing accounts sign in with their usual credentials. Courier and administrator approval rules are separate.
+
+In **Admin → Approvals**, add, search and remove emails on the whitelist or blacklist. Each entry shows its creation time in Manila. A blacklist entry overrides a whitelist entry. Add a reason when blocking a seller. Test with a signed-in seller in another browser and refresh after blocking. Dedicated entrepreneur sessions expire. A customer who also sells keeps their purchases and loses seller access. Removing a blacklist entry restores eligibility only if the whitelist entry is still present. Administrators can inspect the append-only application audit through `GET /api/admin/entrepreneur-emails/audit?page=1`.
+
+Entrepreneur registration requires an administrator-approved email address.
+
+For presentation accounts, feature walkthroughs, production settings and validation results, see the [campus services implementation report](docs/campus-services-rollout.md).
+
 ## Test the Android app on Windows
 
 ### Stall maps and delivery tracking
 
-In **Browse**, choose **Map** to see shops with a saved pickup pin. Search and service filters apply to both the list and the map. Tap a pin to see the shop and open its products. Sellers can set a stall pin in their application or under **Shop settings**. Customers can add a drop-off pin beside their written checkout instructions. Existing orders and shops that only have text addresses still work.
+In **Browse**, choose **Map** to see shops with a saved pickup pin. Search and service filters apply to both the list and the map. Tap a pin to see the shop and open its products. Sellers can set a stall pin in their application or under **Shop settings**. Customers can add a drop-off pin beside their written checkout instructions. Past orders remain readable. New orders require an in-campus pin or a matching configured landmark at both ends.
 
 On an assigned delivery, the courier can tap **Share my location** and grant location permission. Keep the app in the foreground. The customer opens **My orders → Track delivery** for the pickup, drop-off and last shared location. Ending sharing or completing delivery clears the live position. A connection interruption can leave a last-known point with its timestamp.
 
-For home testing, run `npm.cmd run demo:setup` to apply migrations and seed local accounts, then start the local API. With the seeded customer signed into the emulator, run `node scripts/map-pilot.mjs`. This local simulation creates a labeled test stall and test order and sends synthetic courier positions. The test coordinates are examples near campus. Sellers should place their own pins before a campus pilot.
+For home testing, run `npm.cmd run demo:setup` to apply migrations and seed local accounts, then start the local API. With the seeded customer signed into the emulator, run `node scripts/map-pilot.mjs`. This local simulation creates a stationery stall and order and sends synthetic courier positions between two configured landmarks. Sellers should place their own pins before a campus pilot.
 
 The basemap loads from OpenFreeMap over HTTPS. An alternative MapLibre style can be supplied through `VITE_MAP_STYLE_URL` at build time. Pin lists and coordinate entry remain available if the basemap fails.
 
@@ -133,7 +143,7 @@ For a demo walkthrough:
 2. On the entrepreneur phone, sign in as `entrepreneur@uniserve.local`; the order appears automatically. Choose **Accept & prepare**, then **Ready for pickup**.
 3. On the courier phone, sign in as `rider@uniserve.local`, go online, and accept the order. Confirm pickup, choose **On the way**, then **Mark delivered**.
 4. Watch the student and admin screens update. Exchange an order message before delivery; afterward, rate the delivery or report a problem.
-5. To demonstrate onboarding, register an Entrepreneur account, create a shop, and add products. An admin verifies the shop before it appears to students. New couriers also need admin verification before accepting jobs.
+5. To demonstrate onboarding, add the entrepreneur email under **Admin → Approvals → Whitelist**, register an Entrepreneur account, create a shop, and add products. An admin verifies the shop before it appears to students. New couriers also need admin verification before accepting jobs.
 
 For food orders use `shop@uniserve.local`; for printing/errands use `printing@uniserve.local`. The checkout supports Food, Printing, Errand, and Marketplace requests with product quantities and server-calculated prices. E-wallet selection records a payment preference only; it does not process online payments. Shop hours are displayed as text; sellers control availability with **Open shop / Close shop**.
 

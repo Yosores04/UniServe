@@ -1,13 +1,12 @@
 import request from "supertest";
+import { verifiedAgent } from "../../test/verified-agent.js";
 import { expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { prisma } from "../db/prisma.js";
 
 const app = createApp();
 async function register(role: "CUSTOMER" | "RIDER") {
-  const agent = request.agent(app);
-  const result = await agent.post("/api/auth/register").send({ name: "Map Tester", email: `${crypto.randomUUID()}@test.local`, password: "Password123!", role }).expect(201);
-  return { agent, userId: result.body.user.id as string };
+  return verifiedAgent(app, role);
 }
 
 it("validates shop pins, snapshots coordinates at checkout, and hides drop-off pins on job boards", async () => {
@@ -23,7 +22,8 @@ it("validates shop pins, snapshots coordinates at checkout, and hides drop-off p
   const orderInput = { shopId: shop.id, serviceType: "Food", pickupPoint: "Shop lobby", dropoffPoint: "Gym", paymentMethod: "COD", items: [{ shopItemId: shop.items[0].id, quantity: 1 }] };
   await seller.post("/api/customer/orders").send({ ...orderInput, dropoffPin: { latitude: 5, longitude: 181 } }).expect(400);
   const order = (await seller.post("/api/customer/orders").send({ ...orderInput, dropoffPin: { latitude: 8, longitude: 125 }, pickupLatitude: 90 }).expect(201)).body.order;
-  expect((await seller.patch("/api/shop/profile").send({ pin: null }).expect(200)).body.shop).toMatchObject({ latitude: null, longitude: null });
+  // Clearing a custom pin resolves the approved landmark for the same building.
+  expect((await seller.patch("/api/shop/profile").send({ pin: null }).expect(200)).body.shop).toMatchObject({ latitude: 8.109, longitude: 125.1 });
   expect((await seller.get(`/api/customer/orders/${order.id}`)).body.order).toMatchObject({ pickupLatitude: pin.latitude, pickupLongitude: pin.longitude, dropoffLatitude: 8, dropoffLongitude: 125 });
   for (const [route, key] of [["/api/workspace", "orders"], ["/api/rider/jobs", "jobs"]]) {
     const job = (await rider.get(route).expect(200)).body[key].find((candidate: { id: string }) => candidate.id === order.id);

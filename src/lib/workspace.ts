@@ -3,13 +3,13 @@ import { apiRequest, ApiError } from "./apiClient";
 import { createWorkspaceSync } from "./workspaceSync";
 
 export type PublicUser = { id: string; name: string; email?: string; role?: string; active?: boolean };
-export type Product = { id: string; name: string; price: number; available: boolean; shopId: string };
+export type Product = { imageId?: string|null; id: string; name: string; price: number; available: boolean; shopId: string };
 export type MapPoint = { latitude: number; longitude: number };
 export function mapPoint(latitude?: number | null, longitude?: number | null): MapPoint | null {
   return typeof latitude === "number" && Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
     typeof longitude === "number" && Number.isFinite(longitude) && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
 }
-export type Shop = {
+export type Shop = { logoId?: string|null; landmarks?:string|null; description?:string|null;
   latitude?: number | null; longitude?: number | null;
   id: string; ownerId: string; name: string; category: string; location: string;
   operatingHours: string; open: boolean; verification: "PENDING" | "VERIFIED" | "REJECTED";
@@ -20,7 +20,7 @@ export type Rider = {
   availability: "ONLINE" | "OFFLINE"; currentPoint?: string | null;
   earningsToday: number; deliveriesToday: number;
 };
-export type LiveOrder = {
+export type LiveOrder = { printOptions?:string|null;
   pickupLatitude?: number | null; pickupLongitude?: number | null;
   dropoffLatitude?: number | null; dropoffLongitude?: number | null;
   id: string; customerId?: string; shopId: string; riderId: string | null;
@@ -29,18 +29,22 @@ export type LiveOrder = {
   shopStatus: "NEW" | "PREPARING" | "READY_FOR_PICKUP" | "COMPLETED";
   paymentMethod: "COD" | "EWALLET"; subtotal: number; deliveryFee: number; total: number;
   customerNote?: string | null; createdAt: string; customer?: PublicUser; shop: Shop;
-  items: { id: string; shopItemId: string | null; name: string; quantity: number; unitPrice: number }[];
+  items: { id: string; imageId?:string|null; shopItemId: string | null; name: string; quantity: number; unitPrice: number }[];
   rating?: { score: number; comment?: string | null } | null;
-  chatThread?: { messages: { id: string; content: string; createdAt: string; sender?: PublicUser }[] } | null;
 };
 export type LiveComplaint = { id: string; subject: string; detail: string; status: "OPEN" | "RESOLVED"; resolution?: string | null };
+export type ChatChannel = "customer" | "shop";
+export type ChatNotice = { orderId: string; channel: ChatChannel; count: number };
 export type Workspace = {
+  adminActiveCount?: number;
+  unreadChats?: ChatNotice[];
   shops: Shop[]; orders: LiveOrder[]; rider: Rider | null; riders: Rider[]; users: PublicUser[]; complaints: LiveComplaint[];
   profile?: { name: string; email: string; phone: string | null };
+  sellerEligible?: boolean;
   ownedShop?: Shop | null;
   sellerOrders?: LiveOrder[];
 };
-export type Mutate = (path: string, body?: unknown, method?: "POST" | "PATCH") => Promise<boolean>;
+export type Mutate = (path: string, body?: unknown, method?: "POST" | "PATCH", onProgress?:(percent:number)=>void) => Promise<boolean>;
 
 export function useWorkspace(onExpired: () => void) {
   const [data, setData] = useState<Workspace | null>(null);
@@ -74,13 +78,13 @@ export function useWorkspace(onExpired: () => void) {
     return () => { mounted = false; clearTimeout(timer); sync.dispose(); syncRef.current = null; };
   }, []);
 
-  const mutate: Mutate = async (path, body, method = "POST") => {
+  const mutate: Mutate = async (path, body, method = "POST", onProgress) => {
     if (busyRef.current || !syncRef.current) return false;
     busyRef.current = true;
     setBusy(true);
     setActionError("");
     try {
-      return await syncRef.current.mutate(() => apiRequest(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }));
+      return await syncRef.current.mutate(() => apiRequest(path, { method, onProgress, body: body === undefined ? undefined : JSON.stringify(body) }));
     } finally { busyRef.current = false; setBusy(false); }
   };
   return { data, connectionError, actionError, busy, lastSynced, mutate, refresh: () => syncRef.current?.refresh() };

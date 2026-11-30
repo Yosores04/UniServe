@@ -56,6 +56,7 @@ model User {
   name            String
   email           String           @unique
   passwordHash    String
+  emailVerifiedAt DateTime?
   role            Role
   active          Boolean          @default(true)
   createdAt       DateTime         @default(now())
@@ -68,6 +69,39 @@ model User {
   sentMessages    ChatMessage[]
   complaints      Complaint[]
   ratings         Rating[]
+}
+
+model EmailChallenge {
+  email      String   @id
+  tokenHash  String   @unique
+  context    String
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([expiresAt])
+}
+
+model EntrepreneurEmail {
+  id        String   @id @default(cuid())
+  email     String
+  kind      String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@unique([email, kind])
+  @@index([kind, createdAt])
+}
+
+model EntrepreneurEmailAudit {
+  id        String   @id @default(cuid())
+  actorId   String
+  email     String
+  kind      String
+  action    String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model Session {
@@ -103,6 +137,9 @@ model RiderProfile {
 }
 
 model Shop {
+  logoId          String?
+  description     String?
+  landmarks       String?
   id              String           @id @default(cuid())
   ownerId         String           @unique
   owner           User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -123,6 +160,7 @@ model Shop {
 }
 
 model ShopItem {
+  imageId   String?
   id        String   @id @default(cuid())
   shopId    String
   name      String
@@ -135,6 +173,8 @@ model ShopItem {
 }
 
 model Order {
+  documents       PrintDocument[]
+  printOptions    String?
   id              String           @id @default(cuid())
   customerId      String
   shopId          String
@@ -149,6 +189,12 @@ model Order {
   status          OrderStatus      @default(PENDING)
   shopStatus      ShopOrderStatus  @default(NEW)
   paymentMethod   PaymentMethod    @default(COD)
+  paymentStatus   String           @default("UNKNOWN")
+  cancelledAt     DateTime?
+  customerName    String?
+  businessName    String?
+  courierName     String?
+  createdManilaMinute Int?
   subtotal        Int
   deliveryFee     Int
   total           Int
@@ -165,9 +211,26 @@ model Order {
   rating          Rating?
 
   @@index([customerId])
+  @@index([createdAt, id])
+  @@index([createdManilaMinute])
   @@index([shopId])
   @@index([riderId])
   @@index([status])
+}
+
+model Thumbnail {
+  id    String @id
+  bytes Bytes
+}
+
+model PrintDocument {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name      String
+  size      Int
+  bytes     Bytes
+  @@index([orderId])
 }
 
 model CourierLocation {
@@ -179,6 +242,7 @@ model CourierLocation {
 }
 
 model OrderItem {
+  imageId  String?
   id       String   @id @default(cuid())
   orderId  String
   shopItemId String?
@@ -224,6 +288,9 @@ model ChatThread {
 model ChatMessage {
   id        String     @id @default(cuid())
   threadId  String
+  channel   String?
+  recipientId String?
+  readAt    DateTime?
   senderId  String
   content   String
   createdAt DateTime   @default(now())
@@ -231,6 +298,9 @@ model ChatMessage {
   sender    User       @relation(fields: [senderId], references: [id])
 
   @@index([threadId, createdAt])
+  @@index([threadId, channel, createdAt])
+  @@index([recipientId, readAt])
+  @@index([senderId, createdAt])
 }
 
 model Rating {
