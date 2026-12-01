@@ -1,6 +1,6 @@
 # UniServe cloud pilot
 
-The Render Blueprint runs the web client and API together and stores accounts, sessions, orders and deliveries in a private PostgreSQL database. The pilot starts with an empty marketplace.
+The Render Blueprint runs the web client and API together and stores accounts, sessions, orders and deliveries in a private PostgreSQL database. On the named UniServe pilot, startup provisions six presentation accounts, four businesses, and five orders once.
 
 ## Provision the pilot
 
@@ -16,4 +16,4 @@ The free service sleeps after 15 minutes of inactivity, and cold startup can tak
 
 `prisma/schema.prisma` defines the application model. `npm run cloud:schema` generates its PostgreSQL variant under `prisma/cloud/`. Keep SQLite migrations under `prisma/migrations/` and PostgreSQL migrations under `prisma/cloud/migrations/`. When changing the model, generate and review a new migration for each provider against disposable development databases. Leave deployed migration files intact.
 
-Run `npm run cloud:build` in a separate deployment checkout because it generates a PostgreSQL Prisma Client. To return that checkout to SQLite development, run `npx prisma generate --schema prisma/schema.prisma` and use the local file database URL. Demo seeding is restricted to local SQLite development.
+Run `npm run cloud:build` in a separate deployment checkout because it generates a PostgreSQL Prisma Client. To return that checkout to SQLite development, run `npx prisma generate --schema prisma/schema.prisma` and use the local file database URL. The ordinary demo seeder targets SQLite. The separate Render presentation seed runs in one PostgreSQL transaction on uniserve-pilot.onrender.com after migrations. Later deploys preserve the presentation records and order progress. The campus administrator uses their existing account. Presenter passwords are distributed privately.

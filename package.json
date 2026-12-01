@@ -21,7 +21,7 @@
     "cloud:schema": "node scripts/cloud-schema.mjs",
     "cloud:build": "npm run cloud:schema && prisma generate --schema prisma/cloud/schema.prisma && npm run build && npm run server:build",
     "cloud:migrate": "prisma migrate deploy --schema prisma/cloud/schema.prisma",
-    "cloud:start": "npm run cloud:migrate && node scripts/cloud-admin.mjs && node server/dist/src/server.js",
+    "cloud:start": "npm run cloud:migrate && node scripts/cloud-admin.mjs && node scripts/cloud-presentation.mjs && node server/dist/src/server.js",
     "server:test": "vitest run --config vitest.config.ts server/src",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts"

@@ -1,0 +1,44 @@
+[
+  {
+    "key": "customer",
+    "name": "Jessa Mendoza",
+    "role": "CUSTOMER",
+    "email": "jessa.mendoza@presentation.uniserve.invalid",
+    "passwordHash": "$2b$12$5lGPQcM/vUsPfpqwvThoNedhDqpkoeGGXEViIvtejNsFsub6X7Wka"
+  },
+  {
+    "key": "courier",
+    "name": "Mara Dizon",
+    "role": "RIDER",
+    "email": "mara.dizon@presentation.uniserve.invalid",
+    "passwordHash": "$2b$12$gTGYNbOnS.rjMe/gGqq17Ok6odUej/SDSzcTw1o6S/DgNUckzpjPm"
+  },
+  {
+    "key": "canteen",
+    "name": "Elena Villanueva",
+    "role": "SHOP",
+    "email": "elena.villanueva@presentation.uniserve.invalid",
+    "passwordHash": "$2b$12$cOl9kH/lmomdnY.1svXJOOVj7qY1S3oUF6BQ2BLEKZ7nBH0QEeE3m"
+  },
+  {
+    "key": "printing",
+    "name": "Paolo Flores",
+    "role": "SHOP",
+    "email": "paolo.flores@presentation.uniserve.invalid",
+    "passwordHash": "$2b$12$BkbgvyJJITq9IneeT3l7zem2rWqqjeP3jbENfV0/n1TT2u2.zXOPm"
+  },
+  {
+    "key": "marketplace",
+    "name": "Alyssa Reyes",
+    "role": "SHOP",
+    "email": "alyssa.reyes@presentation.uniserve.invalid",
+    "passwordHash": "$2b$12$qmNROXneMugGw/TkPPJhV.eOjGkdG58KrI2Pa8jkzLK5E7DO351HG"
+  },
+  {
+    "key": "errands",
+    "name": "Rina Mercado",
+    "role": "SHOP",
+    "email": "rina.mercado@presentation.uniserve.invalid",
+    "passwordHash": "$2b$12$uKv75JZLtx7kWK5R/0BYv.xhwQ4V284TVOV9/s6m06GgMg5IxRFCK"
+  }
+]
