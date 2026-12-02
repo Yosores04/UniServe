@@ -1,0 +1,32 @@
+/* Shared by the browser and Android WebView. */
+:root {
+  --font-sans: "Segoe UI", Roboto, system-ui, sans-serif;
+  --canvas: #f5f6f3;
+  --panel: #fff;
+  --navy: #14252e;
+  --ink: #25363f;
+  --muted: #52616a;
+  --line: #dce2dd;
+  --border-control: #81918e;
+  --royal: #14584b;
+  --action-hover: #0f493d;
+  --soft-blue: #e9f2ed;
+  --gold: #ecc271;
+  --danger: #9a3146;
+  --danger-surface: #fff0f2;
+  --success: #216449;
+  --success-surface: #edf7ef;
+  --warning: #745019;
+  --warning-surface: #fcf3df;
+  --focus: #167860;
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius-sm: .375rem;
+  --radius: .625rem;
+  --target: 2.75rem;
+  --motion-fast: 150ms;
+}
