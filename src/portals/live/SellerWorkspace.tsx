@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PackageCheck, Plus, Store } from "lucide-react";
-import { EmptyState, Panel, PanelHeader, money } from "../../components/DemoKit";
+import { EmptyState, Panel, PanelHeader } from "../../components/workspace/Panel";
+import { money } from "../../components/DemoKit";
 import { Modal } from "../../components/workspace/Modal";
 import type { Mutate, Product, Shop, Workspace } from "../../lib/workspace";
 import { OrderDetails, statusLabel } from "./OrderDetails";
@@ -79,7 +80,7 @@ export function SellerWorkspace({ data, mutate, section, onSectionChange, busy =
   return <div className="workspace-stack">
     {shop.verification !== "VERIFIED" && <p className="live-warning">Your shop needs administrator verification before it appears in the marketplace.</p>}
     {section === "products" ? <Panel>
-      <div className="section-toolbar"><PanelHeader icon={Store} eyebrow={shop.name} title="Product catalog" /><button type="button" className="primary-button" data-dialog-fallback onClick={() => setEditor({ item: null })}><Plus size={17} />Add product</button></div>
+      <div className="section-toolbar"><PanelHeader icon={Store} eyebrow={shop.name} title="Products" /><button type="button" className="primary-button" data-dialog-fallback onClick={() => setEditor({ item: null })}><Plus size={17} />Add product</button></div>
       <p className="section-description">Manage the products and services customers can order from your shop.</p>
       <div className="catalog-list">{shop.items.map((item) => <article className="catalog-row" key={item.id}><Thumbnail id={item.imageId} name={item.name}/><div className="product-info"><strong>{item.name}</strong><span className="badge" data-tone={item.available ? "success" : "neutral"}>{item.available ? "Available" : "Unavailable"}</span></div><strong className="price-label">{money(item.price)}</strong><button type="button" className="secondary-button" onClick={() => setEditor({ item })} aria-label={`Edit ${item.name}`}>Edit</button></article>)}</div>
       {!shop.items.length && <EmptyState text="Add your first product to start building your catalog." />}
@@ -89,7 +90,7 @@ export function SellerWorkspace({ data, mutate, section, onSectionChange, busy =
       <div className="toggle-card"><div><strong>{shop.name}</strong><p className="section-description">{statusLabel(shop.verification)} · {shop.open ? "Open for orders" : "Closed for orders"}</p></div><button type="button" className="secondary-button" disabled={busy} onClick={() => void mutate("/api/shop/profile", { open: !shop.open }, "PATCH")}>{shop.open ? "Close shop" : "Open shop"}</button></div>
       <ShopForm key={shop.id} shop={shop} mutate={mutate} busy={busy} />
     </Panel></div>
-    <div hidden={section === "products" || section === "settings"}><Panel><div className="section-toolbar"><PanelHeader icon={PackageCheck} eyebrow={shop.name} title="Customer orders" /><button type="button" className="secondary-button" onClick={() => onSectionChange("products")}>Manage products</button></div><p className="section-description">Prepare incoming orders and keep customers informed.</p>
+    <div hidden={section === "products" || section === "settings"}><Panel><div className="section-toolbar"><PanelHeader icon={PackageCheck} eyebrow={shop.name} title="Customer orders" /><button type="button" className="secondary-button" onClick={() => onSectionChange("products")}>Manage products</button></div>
       <div className="filter-row">{["Active", "History", "All"].map((value) => <button type="button" aria-pressed={filter === value} className={`chip-button ${filter === value ? "selected" : ""}`} key={value} onClick={() => setFilter(value)}>{value}</button>)}</div>
       <div className="live-order-grid">{orders.map((order) => <OrderDetails key={order.id} order={order} role="store" mutate={mutate} />)}</div>
       {!orders.length && <EmptyState text="No orders in this view. Student orders will appear here automatically." />}

@@ -2,7 +2,8 @@ import { TransactionHistory } from "./TransactionHistory";
 import { useState } from "react";
 import { EntrepreneurEmails } from "./EntrepreneurEmails";
 import { MessageCircle, PackageCheck, ShieldCheck, Store, Users } from "lucide-react";
-import { EmptyState, Panel, PanelHeader, money } from "../../components/DemoKit";
+import { EmptyState, Panel, PanelHeader } from "../../components/workspace/Panel";
+import { money } from "../../components/DemoKit";
 import type { Mutate, Workspace } from "../../lib/workspace";
 import { OrderDetails, statusLabel } from "./OrderDetails";
 
@@ -17,7 +18,6 @@ export function AdminWorkspace({ data, mutate, section, onSectionChange, busy = 
   const users = data.users.filter((user) => `${user.name} ${user.email ?? ""} ${user.role ?? "CUSTOMER"}`.toLowerCase().includes(search.toLowerCase()));
   return <div className="workspace-stack">
     <div hidden={section !== "overview"} className="workspace-stack">
-      <Panel><PanelHeader icon={ShieldCheck} eyebrow="Campus operations" title="Campus overview" /><p className="section-description">Monitor deliveries and keep campus services running smoothly. Review pending applications and open reports below.</p></Panel>
       <div className="workspace-grid"><Panel><PanelHeader icon={ShieldCheck} eyebrow="Needs your attention" title="Approvals & reports" /><p className="section-description">{pendingCount} applications await verification. {openReports} reports need a response.</p><div className="toolbar-actions"><button type="button" className="primary-button" onClick={() => onSectionChange("approvals")}>Review approvals</button><button type="button" className="secondary-button" onClick={() => onSectionChange("reports")}>View reports</button></div></Panel><Panel><PanelHeader icon={Store} eyebrow="Marketplace health" title="Campus businesses" /><p className="section-description">{data.shops.filter((shop) => shop.verification === "VERIFIED").length} verified shops · {data.shops.filter((shop) => shop.open && shop.verification === "VERIFIED").length} open now</p><p className="price-label">{money(data.shops.reduce((total, shop) => total + shop.salesToday, 0))} sales today</p><button type="button" className="secondary-button" onClick={() => onSectionChange("people")}>View people</button></Panel></div>
       <Panel><div className="section-toolbar"><PanelHeader icon={PackageCheck} eyebrow="Live operations" title="Active order preview" /><button type="button" className="secondary-button" onClick={() => onSectionChange("orders")}>View all orders</button></div><div className="live-order-grid">{active.slice(0, 3).map((order) => <OrderDetails key={order.id} order={order} role="admin" mutate={mutate} />)}</div>{!active.length && <EmptyState text="No active orders. New campus requests will appear here." />}</Panel>
     </div>
