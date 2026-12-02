@@ -63,12 +63,7 @@ export function AuthScreen({
     <main className="auth-shell">
       <section className="auth-card">
         <Brand />
-        <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-        <p className="auth-intro">
-          {mode === "login"
-            ? "Sign in to manage your campus deliveries."
-            : "Join the campus delivery community in a few seconds."}
-        </p>
+        <h1>{mode === "login" ? "Sign in" : "Create your account"}</h1>
 
         <div
           className="auth-tabs"
@@ -82,7 +77,7 @@ export function AuthScreen({
             disabled={busy}
             onClick={() => switchMode("login")}
           >
-            Log in
+            Sign in
           </button>
           <button
             className={mode === "signup" ? "selected" : ""}
@@ -152,10 +147,6 @@ export function AuthScreen({
           </button>
         </form>
 
-        <p className="auth-note">
-          Sign in with your UniServe account. Student entrepreneurs can register,
-          set up a shop, and request admin verification.
-        </p>
       </section>
     </main>
   );
