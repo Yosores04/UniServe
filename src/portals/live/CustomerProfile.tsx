@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Clock3, Mail, ShoppingBag, Store, UserRound } from "lucide-react";
-import { Panel } from "../../components/DemoKit";
+import { Panel } from "../../components/workspace/Panel";
 import { Modal } from "../../components/workspace/Modal";
 import type { AuthUser } from "../../lib/auth";
 import type { Mutate, Workspace } from "../../lib/workspace";

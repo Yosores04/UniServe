@@ -3,7 +3,8 @@ import { ClipboardList } from "lucide-react";
 import { Thumbnail } from "../../components/Media";
 import { apiRequest } from "../../lib/apiClient";
 import type { Shop } from "../../lib/workspace";
-import { EmptyState, Panel, PanelHeader, money } from "../../components/DemoKit";
+import { EmptyState, Panel, PanelHeader } from "../../components/workspace/Panel";
+import { money } from "../../components/DemoKit";
 import { statusLabel } from "./OrderDetails";
 
 type Transaction = {

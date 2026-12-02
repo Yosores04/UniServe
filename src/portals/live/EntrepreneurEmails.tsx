@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
-import { EmptyState, Panel, PanelHeader } from "../../components/DemoKit";
+import { EmptyState, Panel, PanelHeader } from "../../components/workspace/Panel";
 import { apiRequest } from "../../lib/apiClient";
 
 type Kind = "ALLOW" | "BLOCK";
