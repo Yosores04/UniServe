@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, ClipboardCheck, Coffee, Footprints, MapPin, PackageCheck, Printer, ShoppingBag, Store } from "lucide-react";
-import { EmptyState, Panel, PanelHeader, money } from "../../components/DemoKit";
+import { EmptyState, Panel, PanelHeader } from "../../components/workspace/Panel";
+import { money } from "../../components/DemoKit";
 import type { LiveOrder, Mutate, Product, Shop, Workspace } from "../../lib/workspace";
 import { OrderDetails, statusLabel } from "./OrderDetails";
 import CampusMap, { PinPicker } from "../../components/maps/CampusMap";
@@ -42,7 +43,7 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
   const [search, setSearch] = useState("");
   const [catalogSearch, setCatalogSearch] = useState("");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [dropoff, setDropoff] = useState("College of Technologies");
+  const [dropoff, setDropoff] = useState("");
   const [dropoffPin, setDropoffPin] = useState<MapPoint | null>(null);
   const [mapVisible, setMapVisible] = useState(false);
   const [selectedStall, setSelectedStall] = useState("");
@@ -168,16 +169,20 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
   return <div className="workspace-stack market-workspace" id="market-step" tabIndex={-1}>
     {notice && <div className="live-notice" role="status"><span>{notice}</span><button type="button" className="chip-button" onClick={() => setNotice("")}>Dismiss</button></div>}
     {section === "marketplace" && (step === "browse" || !shop ? <>
-      <Panel>
-        <h2>Browse shops</h2>
-        <div className="market-services">{services.map(({ name, label, icon: Icon }) =>
+      <section className="market-discovery" aria-label="Browse campus shops">
+        <div className="market-discovery-tools">
+          <div className="market-services" role="group" aria-label="Campus services">{services.map(({ name, label, icon: Icon }) =>
           <button key={name} type="button" aria-pressed={service === name} onClick={() => {
             setSearch(""); setCatalogSearch(""); navigate({ step: "browse", service: name, shopId: service === name ? shopId : "" }, false);
           }}><Icon size={22} /><strong>{label}</strong></button>)}</div>
-        <label className="search-field">Search shops and products<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Shop or product name" /></label>
-        <div className="filter-row" aria-label="Shop display">
-          <button type="button" className="chip-button" aria-pressed={!mapVisible} onClick={() => setMapVisible(false)}>List</button>
-          <button type="button" className="chip-button" aria-pressed={mapVisible} onClick={() => setMapVisible(true)}><MapPin size={16} />Map</button>
+          <label className="search-field">Search shops and products<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Shop or product name" /></label>
+        </div>
+        <div className="market-results-heading">
+          <h2>Campus shops</h2>
+          <div className="filter-row" role="group" aria-label="Shop display">
+            <button type="button" className="chip-button" aria-pressed={!mapVisible} onClick={() => setMapVisible(false)}>List</button>
+            <button type="button" className="chip-button" aria-pressed={mapVisible} onClick={() => setMapVisible(true)}><MapPin size={16} />Map</button>
+          </div>
         </div>
         {mapVisible ? <>
           <CampusMap focused={selectedStall} markers={markers} onSelect={setSelectedStall} />
@@ -189,16 +194,16 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
         </> : <div className="market-shops">{shops.map(({ seller, hits, products }) =>
           <article key={seller.id} className="market-shop">
             <button className="market-shop-link" type="button" onClick={() => openShop(seller)}>
-              <span className="market-shop-heading"><strong>{seller.name}</strong><span className="badge" data-tone={seller.open ? "success" : "neutral"}>{seller.open ? "Open" : "Closed"}</span></span>
+              <span className="market-shop-heading"><Thumbnail id={seller.logoId} name={seller.name}/><strong>{seller.name}</strong><span className="badge" data-tone={seller.open ? "success" : "neutral"}>{seller.open ? "Open" : "Closed"}</span></span>
               <span>{seller.category}</span><span><MapPin size={14} />{seller.location}</span>
               <span>{seller.operatingHours} · {products.filter((item) => item.available).length} available</span>
               <span className="market-shop-action">Browse products <ArrowRight size={15} /></span>
             </button>
-            <button type="button" className="shop-location-shortcut" aria-label={`Show ${seller.name} on campus map`} onClick={()=>{setSelectedStall(seller.id);setMapVisible(true);}}><Thumbnail id={seller.logoId} name={seller.name}/></button>
+            <button type="button" className="shop-location-shortcut" aria-label={`Show ${seller.name} on campus map`} onClick={()=>{setSelectedStall(seller.id);setMapVisible(true);}}><MapPin size={18} aria-hidden="true" /></button>
             {hits.map((item) => <button className="market-hit" key={item.id} type="button" onClick={() => openShop(seller, item)}><Thumbnail id={item.imageId} name={item.name}/><span>{item.name}</span><strong>{money(item.price)}</strong></button>)}
           </article>)}</div>}
         {!shops.length && <EmptyState text={data.shops.length ? "No shops or products match. Try another service or search." : "No verified shops yet."} />}
-      </Panel>
+      </section>
       {!!count && basketButton}
       {latest && <button className="market-track" type="button" onClick={() => { setFilter("Active"); onSectionChange("orders"); }}>
         <PackageCheck /><span><small>Track order</small><strong>{latest.shop?.name ?? "Campus order"}</strong><span>{statusLabel(latest.status)} · {latest.dropoffPoint}</span></span><ArrowRight size={18} />
@@ -221,7 +226,7 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
             {!count && <EmptyState text="Your basket is empty. Browse products to add an item." />}
             <div className="form-grid">
               <label>Pickup<input value={shop.location} readOnly /></label>
-              <label>Drop-off<input required maxLength={120} list="campus-locations" value={dropoff} onChange={(event) => {setDropoff(event.target.value);setDropoffPin(null);}} /><datalist id="campus-locations">{area.landmarks.map((point) => <option key={point.name} value={point.name} />)}</datalist></label>
+              <label>Drop-off<input required maxLength={120} list="campus-locations" placeholder="Search campus landmarks" value={dropoff} onChange={(event) => {setDropoff(event.target.value);setDropoffPin(null);}} /><datalist id="campus-locations">{area.landmarks.map((point) => <option key={point.name} value={point.name} />)}</datalist></label>
               <label>Payment<select value={payment} onChange={(event) => setPayment(event.target.value)}><option value="COD">Cash on delivery</option><option value="EWALLET">E-wallet</option></select></label>
             </div><PinPicker label="Drop-off pin" value={dropoffPin} onChange={setDropoffPin} />
             {printable && <PrintFields files={files} onFiles={setFiles} options={printOptions} onOptions={setPrintOptions}/>}
@@ -229,6 +234,9 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
           </> : <><dl className="market-review"><dt>Pickup</dt><dd>{shop.location}</dd><dt>Drop-off</dt><dd>{dropoff.trim()}</dd><dt>Payment</dt><dd>{payment === "COD" ? "Cash on delivery" : "E-wallet"}</dd>{note.trim() && <><dt>Instructions</dt><dd>{note.trim()}</dd></>}</dl>
             {printable && <p>{printOptions.copies} copies · {printOptions.paper} · {printOptions.color} · {printOptions.sides}{files.map((file,i)=><span key={i}> · {file.name} ({Math.ceil(file.size/1024)} KB)</span>)}</p>}
             {selected.map((item) => <div className="summary-line" key={item.id}><Thumbnail id={item.imageId} name={item.name}/><span>{quantities[item.id]} × {item.name}</span><strong>{money(item.price * quantities[item.id])}</strong></div>)}</>}
+        </Panel>
+        <Panel className="market-checkout-summary">
+          <h2>Order total</h2>
           {payment === "EWALLET" && <p className="section-description">E-wallet payments are arranged separately.</p>}
           <div className="summary-line"><span>Subtotal</span><span>{money(subtotal)}</span></div><div className="summary-line"><span>Delivery fee</span><span>{money(count ? fee : 0)}</span></div>
           <div className="total-line"><strong>Total</strong><strong>{money(count ? subtotal + fee : 0)}</strong></div>
@@ -237,6 +245,6 @@ export function Marketplace({ data, mutate, section, onSectionChange, busy = fal
         </Panel>
       </form>}
     </>)}
-    {section === "orders" && <Panel><PanelHeader icon={PackageCheck} eyebrow="Track your requests" title="My orders" /><div className="filter-row">{["All", "Active", "History"].map((value) => <button type="button" key={value} aria-pressed={filter === value} className={`chip-button ${filter === value ? "selected" : ""}`} onClick={() => setFilter(value)}>{value}</button>)}</div><div className="live-order-grid">{orders.map((order) => <OrderDetails key={order.id} order={order} role="customer" mutate={mutate} onReorder={reorder} />)}</div>{!orders.length && <EmptyState text="No orders to display. Your requests will appear here." />}</Panel>}
+    {section === "orders" && <Panel><PanelHeader icon={PackageCheck} eyebrow="Order activity" title="Track and manage orders" /><div className="filter-row">{["All", "Active", "History"].map((value) => <button type="button" key={value} aria-pressed={filter === value} className={`chip-button ${filter === value ? "selected" : ""}`} onClick={() => setFilter(value)}>{value}</button>)}</div><div className="live-order-grid">{orders.map((order) => <OrderDetails key={order.id} order={order} role="customer" mutate={mutate} onReorder={reorder} />)}</div>{!orders.length && <EmptyState text="No orders to display. Your requests will appear here." />}</Panel>}
   </div>;
 }
