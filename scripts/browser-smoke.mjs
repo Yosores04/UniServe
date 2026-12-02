@@ -102,6 +102,43 @@ try {
       }
       console.log(`${role}/${section}: navigation, control sizing, and 320/390/1440px layouts passed.`);
     }
+    if (role === "customer") {
+      await evaluate(sessionId, "document.querySelector('[data-section=marketplace]').click()");
+      await until(sessionId, "Boolean(document.querySelector('.market-shop-link')?.getClientRects().length)");
+      await evaluate(sessionId, "[...document.querySelectorAll('.market-shop-link')].find(shop => shop.textContent.includes('Student Finds')).click()");
+      await until(sessionId, "Boolean(document.querySelector('.market-quantity button[aria-label^=\"Add one\"]:enabled'))");
+      await evaluate(sessionId, "document.querySelector('.market-quantity button[aria-label^=\"Add one\"]:enabled').click()");
+      await until(sessionId, "Boolean(document.querySelector('.market-basket-button:enabled'))");
+      await evaluate(sessionId, "document.querySelector('.market-basket-button').click()");
+      await until(sessionId, "Boolean(document.querySelector('.market-checkout-summary button:enabled'))");
+      await until(sessionId, "Boolean(document.querySelector('#campus-locations option[value=\"BukSU College of Technology\"]'))");
+      await evaluate(sessionId, `(() => {
+        const dropoff = document.querySelector('input[list="campus-locations"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(dropoff, 'BukSU College of Technology');
+        dropoff.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await evaluate(sessionId, "document.querySelector('#marketplace-checkout').requestSubmit()");
+      await until(sessionId, "document.querySelector('.market-checkout-summary button')?.textContent === 'Place order' || Boolean(document.querySelector('.market-workspace .live-notice'))");
+      const checkoutNotice = await evaluate(sessionId, "document.querySelector('.market-workspace .live-notice > span')?.textContent");
+      if (checkoutNotice) throw new Error(`Checkout did not reach review: ${checkoutNotice}`);
+      for (const width of [320, 390, 1440]) {
+        await call("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: width < 600 }, sessionId);
+        const layout = await evaluate(sessionId, `(() => {
+          const form = document.querySelector('#marketplace-checkout');
+          const [details, summary] = [...form.children].map(panel => panel.getBoundingClientRect());
+          return { split: summary.left > details.left, fits: form.scrollWidth <= form.clientWidth + 1 };
+        })()`);
+        if (!layout.fits || layout.split !== (width === 1440)) throw new Error(`Unexpected checkout layout at ${width}px: ${JSON.stringify(layout)}`);
+      }
+      await evaluate(sessionId, "document.querySelector('.market-controls button').click()");
+      await until(sessionId, "document.querySelector('.market-checkout-summary button')?.textContent === 'Review order'");
+      if (!await evaluate(sessionId, "document.querySelector('.market-quantity input').value === '1'")) throw new Error("Editing the basket after review lost the item quantity.");
+      await evaluate(sessionId, "document.querySelector('.market-controls button').click()");
+      await until(sessionId, "Boolean(document.querySelector('.market-basket-button'))");
+      await evaluate(sessionId, "document.querySelector('.market-controls button').click()");
+      await until(sessionId, "Boolean(document.querySelector('.market-discovery'))");
+      console.log("customer: basket, review, and responsive checkout layout passed.");
+    }
     // An edit draft must survive automatic refresh and a section round trip.
     if (role === "seller") {
       await evaluate(sessionId, `document.querySelector('[data-section=settings]').click()`);
