@@ -169,8 +169,8 @@ For local development or building the application, install the following:
 
 ## Local Installation
 
-1. Install Node.js 20 LTS or a later LTS release from [nodejs.org](https://nodejs.org/).
-2. Open PowerShell or Command Prompt.
+1. Install Node.js 20.12 or later from [nodejs.org](https://nodejs.org/).
+2. Open PowerShell.
 3. Navigate to the application directory:
 
 ```powershell
@@ -180,20 +180,19 @@ cd "path\to\UniServe"
 4. Install the project dependencies:
 
 ```powershell
-npm install
+npm ci
 ```
 
-5. Create a local environment file:
+5. Generate the Prisma client for local SQLite development:
 
 ```powershell
-Copy-Item .env.example .env
+npx prisma generate --schema prisma/schema.prisma
 ```
 
-6. Create the local database and seed the initial accounts:
+6. Prepare the environment and seed the local database. This command creates `.env` from `.env.example` when it is missing and applies pending migrations:
 
 ```powershell
-npm run db:migrate
-npm run db:seed
+npm run demo:setup
 ```
 
 7. Start the frontend and backend together:
@@ -215,13 +214,13 @@ Keep the terminal window open while using the local application. Press `Ctrl+C` 
 To create an optimized build for deployment, run:
 
 ```powershell
-npm install
+npm ci
 npm run build
 ```
 
 The generated files are placed in the `dist` directory.
 
-To preview the production build locally:
+To preview the frontend build locally, start the API with `npm run server:dev` in another terminal. The preview server forwards `/api` requests to port 3001.
 
 ```powershell
 npm run preview
@@ -262,7 +261,7 @@ To demonstrate the new scope, sign in as the entrepreneur to manage products and
 
 Orders, users, rider availability, shop statuses, complaints, chat messages, and ratings are stored in the local Prisma database.
 
-The current implementation uses SQLite for local development. PostgreSQL can be used for production by changing `DATABASE_URL` and the Prisma datasource configuration.
+Local development uses SQLite. The hosted build generates a PostgreSQL Prisma Client and applies the migrations in `prisma/cloud/migrations/`. See the [cloud pilot guide](docs/cloud-pilot.md) for the deployment commands and migration workflow.
 
 ## Development Commands
 
@@ -303,19 +302,16 @@ scripts/
 
 ## Verification
 
-Run the test suite before delivery or deployment:
-
-Tests create, migrate, and seed a separate temporary SQLite database. They do not reset the live demo database.
+Run the frontend and API tests with the SQLite Prisma Client. The test setup creates, migrates, and seeds a separate temporary database.
 
 ```powershell
-npm run test -- --run
+npm test
 ```
 
-Create a production build to verify TypeScript compilation and bundling:
+Build the frontend and API to verify TypeScript compilation and bundling:
 
 ```powershell
 npm run build
-npm run server:test -- --run
 npm run server:build
 ```
 
